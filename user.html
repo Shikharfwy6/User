@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
+<title>MyHotel — Customer</title>
+
+<!-- Font Awesome for icons only -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+
+<!-- Supabase JS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+
+
+<style>
+  /* MOBILE ONLY styling — centered for mobile devices */
+  :root{
+    --primary:#A38B7B;
+    --secondary:#D4C1AE;
+    --accent:#F2E7D5;
+    --text:#3A3330;
+    --highlight:#8B6D5F;
+    --radius:14px;
+    --maxw:420px;
+  }
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--accent),#fff);color:var(--text);}
+  .wrap{max-width:var(--maxw);margin:0 auto;min-height:100vh;padding-bottom:90px;}
+  header{background:var(--primary);color:var(--accent);padding:14px;border-bottom-left-radius:18px;border-bottom-right-radius:18px;box-shadow:0 6px 18px rgba(0,0,0,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  header h1{font-size:18px;margin:0;letter-spacing:0.6px}
+  header small{display:block;font-size:11px;opacity:.95}
+  main{padding:12px}
+  /* card */
+  .card{background:linear-gradient(180deg,var(--secondary),#fff);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 6px 14px rgba(58,51,48,0.06)}
+  .search{display:flex;gap:8px}
+  .search input{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(58,51,48,0.08);font-size:14px}
+  .categories{display:flex;gap:8px;overflow:auto;padding:8px 0}
+  .cat{flex:0 0 auto;background:var(--accent);padding:8px 12px;border-radius:999px;border:1px solid rgba(58,51,48,0.06);font-size:13px;color:var(--text)}
+  .list{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .prod{background:#fff;border-radius:14px;padding:8px;overflow:hidden;cursor:pointer;border:1px solid rgba(58,51,48,0.04);display:flex;flex-direction:column;align-items:center}
+  .prod img{width:100%;height:100px;object-fit:cover;border-radius:10px}
+  .prod .title{font-size:13px;margin-top:8px;font-weight:600;color:var(--text)}
+  .prod .price{font-size:12px;margin-top:6px;color:var(--highlight);font-weight:700}
+  /* footer nav */
+  .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:calc(var(--maxw) - 24px);display:flex;justify-content:space-between;background:linear-gradient(90deg,var(--secondary),#fff);padding:8px;border-radius:18px;box-shadow:0 8px 22px rgba(0,0,0,0.08)}
+  .nav button{flex:1;background:transparent;border:none;padding:8px;border-radius:12px;font-size:12px;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:6px}
+  .nav button.active{background:linear-gradient(180deg,var(--primary),var(--highlight));color:var(--accent);box-shadow:0 6px 16px rgba(163,139,123,0.18)}
+  .badge{background:var(--highlight);color:var(--accent);padding:4px 8px;border-radius:999px;font-size:12px}
+  /* cart panel */
+  #cartPanel{position:fixed;right:12px;bottom:100px;background:var(--primary);padding:10px;border-radius:12px;color:var(--accent);box-shadow:0 8px 20px rgba(0,0,0,0.12)}
+  /* modal */
+  .modal-back{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.4);display:none;align-items:flex-end;padding:12px}
+  .modal{background:#fff;border-radius:14px;width:100%;max-width:420px;padding:12px}
+  .row{display:flex;gap:8px;align-items:center}
+  .opts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  label.opt{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:var(--accent)}
+  .qty{display:flex;gap:8px;align-items:center}
+  .qty button{padding:8px;border-radius:8px;border:1px solid rgba(58,51,48,0.08);background:#fff}
+  .btn{background:var(--highlight);color:var(--accent);border:none;padding:10px;border-radius:10px;width:100%;font-weight:700}
+  .muted{font-size:12px;color:rgba(58,51,48,0.6)}
+  .center{text-align:center}
+  /* cart page */
+  .cart-list{display:flex;flex-direction:column;gap:8px}
+  .cart-item{display:flex;gap:8px;align-items:center;background:#fff;padding:8px;border-radius:10px}
+  .cart-item img{width:64px;height:64px;border-radius:8px;object-fit:cover}
+  .small{font-size:12px}
+  /* responsive mobile */
+  @media(min-width:430px){body{background:#f7f5f3}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>MyHotel</h1>
+      <small>Luxury mobile menu</small>
+    </div>
+    <div style="text-align:right">
+      <div class="muted" id="userGreeting">Welcome guest</div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Home screen -->
+    <section id="homeView">
+      <div class="card">
+        <div class="search row">
+          <input id="search" placeholder="Search tasty dishes..." />
+          <button id="openCartBtn" title="Cart"><i class="fa fa-shopping-cart"></i></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px">Categories</div>
+        <div class="categories" id="categories"></div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px">Menu</div>
+        <div class="list" id="productList"></div>
+      </div>
+    </section>
+
+    <!-- Categories view -->
+    <section id="categoriesView" style="display:none">
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px">All categories</div>
+        <div id="allCats"></div>
+      </div>
+    </section>
+
+<!-- Orders View -->
+<section id="ordersView" style="display:none">
+  <div class="card center">
+    <div style="font-weight:700;font-size:16px">My Orders</div>
+    <div class="muted small">Your past orders</div>
+  </div>
+  <div id="ordersContent"></div>
+</section>
+
+
+    <!-- Cart View -->
+    <section id="cartView" style="display:none">
+      <div class="card center">
+        <div style="font-weight:700;font-size:16px">Your Cart</div>
+        <div class="muted small">Items saved locally (localStorage)</div>
+      </div>
+      <div id="cartContent"></div>
+      <div style="margin-top:12px">
+        <button class="btn" id="placeOrderBtn">Place Order</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="nav" role="navigation">
+    <button id="navHome" class="active"><i class="fa fa-home"></i><span>Home</span></button>
+    <button id="navCats"><i class="fa fa-th-large"></i><span>Categories</span></button>
+    <button id="navCart"><i class="fa fa-shopping-basket"></i><span>Cart <span id="cartCount" class="badge">0</span></span></button>
+    <button id="navOrders"><i class="fa fa-list"></i><span>My Orders</span></button>
+  </div>
+
+  <div id="cartPanel" title="Open cart" style="display:none"><i class="fa fa-shopping-cart"></i> <span id="panelCount">0</span></div>
+
+</div>
+
+<!-- Modal for product customization -->
+<div class="modal-back" id="modalBack">
+  <div class="modal" id="modal">
+    <div style="display:flex;gap:8px">
+      <img id="mImg" src="" style="width:96px;height:80px;border-radius:8px;object-fit:cover" />
+      <div style="flex:1">
+        <div id="mTitle" style="font-weight:800"></div>
+        <div id="mDesc" class="muted small"></div>
+        <div id="mBase" style="font-weight:700;margin-top:6px;color:var(--highlight)"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:10px">
+      <div style="font-weight:700">Choose serving</div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="optBtn" data-size="full">Full</button>
+        <button class="optBtn" data-size="half">Half</button>
+      </div>
+    </div>
+
+    <div style="margin-top:10px">
+      <div style="font-weight:700">Extras</div>
+      <div id="mExtras" class="opts"></div>
+    </div>
+
+    <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+      <div class="row">
+        <div style="font-weight:700">Qty</div>
+        <div class="qty" style="margin-left:8px">
+          <button id="qtyMinus">-</button>
+          <div id="qtyVal">1</div>
+          <button id="qtyPlus">+</button>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="muted small">Total</div>
+        <div id="mTotal" style="font-weight:800;color:var(--highlight);font-size:16px">₹0</div>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button id="closeModal" style="flex:1;background:#eee;border-radius:10px;padding:10px;border:none">Cancel</button>
+      <button id="addToCart" class="btn" style="flex:1">Add to cart</button>
+    </div>
+  </div>
+</div>
+
+<!-- Place order modal -->
+<div class="modal-back" id="orderBack">
+  <div class="modal">
+    <div style="font-weight:800">Place Order</div>
+    <div style="margin-top:8px">
+      <input id="customerName" placeholder="Your name / table" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(58,51,48,0.08)" />
+    </div>
+    <div style="margin-top:8px">
+      <textarea id="note" placeholder="Any note (e.g., two plates together...)" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(58,51,48,0.08)"></textarea>
+    </div>
+
+    <div style="margin-top:12px">
+      <button id="confirmOrder" class="btn">Confirm & Send to Kitchen (Admin)</button>
+    </div>
+    <div style="margin-top:8px">
+      <button id="cancelOrder" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(58,51,48,0.08);background:#fff">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  MyHotel — User app
+  Uses Supabase tables (see SQL at bottom of message)
+*/
+
+/* ---------- Supabase init (exact as requested) ---------- */
+
+  const SUPABASE_URL = "https://vaxelepziqqpteyqokrc.supabase.co";
+  const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZheGVsZXB6aXFxcHRleXFva3JjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQwMTQ3NDcsImV4cCI6MjA2OTU5MDc0N30.tRTdbffdk2Xcq-2YxlZZM2TkYahuhJnrRjesKy-dptQ";
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ---------- UI references ---------- */
+const productList = document.getElementById('productList');
+const categoriesEl = document.getElementById('categories');
+const allCatsEl = document.getElementById('allCats');
+const searchEl = document.getElementById('search');
+const cartCountEl = document.getElementById('cartCount');
+const panelCountEl = document.getElementById('panelCount');
+const openCartBtn = document.getElementById('openCartBtn');
+
+const modalBack = document.getElementById('modalBack');
+const mImg = document.getElementById('mImg');
+const mTitle = document.getElementById('mTitle');
+const mDesc = document.getElementById('mDesc');
+const mBase = document.getElementById('mBase');
+const mExtras = document.getElementById('mExtras');
+const mTotal = document.getElementById('mTotal');
+const qtyVal = document.getElementById('qtyVal');
+const qtyMinus = document.getElementById('qtyMinus');
+const qtyPlus = document.getElementById('qtyPlus');
+const addToCartBtn = document.getElementById('addToCart');
+const closeModalBtn = document.getElementById('closeModal');
+
+const navHome = document.getElementById('navHome');
+const navCats = document.getElementById('navCats');
+const navCart = document.getElementById('navCart');
+
+const homeView = document.getElementById('homeView');
+const categoriesView = document.getElementById('categoriesView');
+const cartView = document.getElementById('cartView');
+
+const cartContent = document.getElementById('cartContent');
+const placeOrderBtn = document.getElementById('placeOrderBtn');
+const orderBack = document.getElementById('orderBack');
+const confirmOrderBtn = document.getElementById('confirmOrder');
+const cancelOrderBtn = document.getElementById('cancelOrder');
+const customerName = document.getElementById('customerName');
+const noteEl = document.getElementById('note');
+
+/* ---------- State ---------- */
+let PRODUCTS = []; // loaded from supabase
+let CATEGORIES = [];
+let selectedProduct = null;
+let serveSize = 'full';
+let qty = 1;
+let selectedExtras = {}; // optionId => true
+
+/* ---------- Cart saved in localStorage ---------- */
+const CART_KEY = 'myhotel_cart_v1';
+function loadCart(){
+  try{ return JSON.parse(localStorage.getItem(CART_KEY) || '[]'); }
+  catch(e){ return []; }
+}
+function saveCart(cart){ localStorage.setItem(CART_KEY, JSON.stringify(cart)); updateCartCount(); }
+function updateCartCount(){
+  const c = loadCart();
+  cartCountEl.textContent = c.length;
+  panelCountEl.textContent = c.length;
+  document.getElementById('cartPanel').style.display = c.length? 'block':'none';
+}
+
+/* ---------- Basic navigation ---------- */
+// Navigation buttons references
+
+// Views references
+
+// Navigation button click events
+navHome.addEventListener('click', () => showView('home'));
+navCats.addEventListener('click', () => showView('cats'));
+navCart.addEventListener('click', () => showView('cart'));
+if(navOrders) navOrders.addEventListener('click', () => showView('orders'));
+
+// showView function
+function showView(v, addHistory = true){
+  // nav active remove
+  navHome.classList.remove('active'); 
+  navCats.classList.remove('active'); 
+  navCart.classList.remove('active'); 
+  if(navOrders) navOrders.classList.remove('active');
+
+  // sab views hide
+  homeView.style.display = 'none'; 
+  categoriesView.style.display = 'none'; 
+  cartView.style.display = 'none';
+  if(ordersView) ordersView.style.display = 'none';
+
+  // jo view chahiye wo show karo
+  switch(v){
+    case 'home':
+      navHome.classList.add('active');
+      homeView.style.display = 'block';
+      break;
+    case 'cats':
+      navCats.classList.add('active');
+      categoriesView.style.display = 'block';
+      break;
+    case 'cart':
+      navCart.classList.add('active');
+      cartView.style.display = 'block';
+      renderCart();
+      break;
+    case 'orders':
+      if(navOrders) navOrders.classList.add('active');
+      if(ordersView) ordersView.style.display = 'block';
+      loadMyOrders();
+      break;
+  }
+
+  // History push karo (sirf tab jab manually navigate ho)
+  if(addHistory){
+    history.pushState({view:v}, "", `#${v}`);
+  }
+}
+
+// Browser back button handle
+window.addEventListener("popstate", (e)=>{
+  if(e.state && e.state.view){
+    showView(e.state.view, false); // bina nayi history push kiye
+  } else {
+    showView("home", false); // agar kuch na mile to home
+  }
+});
+
+// Page load hone par URL hash check karo
+window.addEventListener("load", ()=>{
+  const hash = location.hash.replace("#","");
+  if(hash){
+    showView(hash, false);
+  } else {
+    showView("home", false);
+  }
+});
+
+
+
+async function loadMyOrders(){
+  const name = localStorage.getItem('myhotel_user') || '';
+  if(!name) {
+    ordersContent.innerHTML = '<div class="muted center">No user info found. Place an order first.</div>';
+    return;
+  }
+
+  const { data: orders, error } = await db.from('orders')
+    .select('*, order_items(*, order_item_options(*))')
+    .eq('customer_name', name)
+    .order('created_at', { ascending:false });
+
+  if(error){ 
+    console.error(error); 
+    ordersContent.innerHTML = '<div class="muted center">Failed to load orders</div>'; 
+    return; 
+  }
+  
+  if(!orders.length){
+    ordersContent.innerHTML = '<div class="card center"><div>No orders found for this user</div></div>';
+    return;
+  }
+
+  let html = '';
+  orders.forEach(o=>{
+    html += `<div class="card" style="margin-bottom:8px; padding:8px; border:1px solid #ddd; border-radius:6px">
+      <div style="font-weight:700">Order #${o.id} — ₹${o.total_amount}</div>
+      <div class="muted small">Status: <span style="color:red">${o.status}</span> • ${new Date(o.created_at).toLocaleString()}</div>`;
+
+    o.order_items.forEach(it=>{
+      html += `<div style="margin-top:6px; display:flex; gap:8px; align-items:flex-start; padding-left:6px">
+        <img src="${it.image_url}" alt="${it.product_name}" style="width:50px; height:50px; object-fit:cover; border-radius:4px">
+        <div>
+          <div style="font-weight:600">${it.product_name} x${it.qty} (${it.serving})</div>
+          <div class="small muted">Extras: ${it.order_item_options.map(x=>x.name).join(', ') || '—'}</div>
+        </div>
+      </div>`;
+    });
+
+    html += `</div>`;
+  });
+
+  ordersContent.innerHTML = html;
+}
+
+/* ---------- Fetch categories & products ---------- */
+async function loadData(){
+  // categories
+  let { data: cats, error: catErr } = await db.from('categories').select('*').order('id',{ascending:true});
+  if(catErr){ console.error(catErr); cats = []; }
+  CATEGORIES = cats || [];
+  renderCategories();
+
+  // products with options
+  let { data: prods, error: pErr } = await db.from('products').select('*, product_options(*)').order('id',{ascending:true});
+  if(pErr){ console.error(pErr); prods = []; }
+  PRODUCTS = prods || [];
+  renderProducts(PRODUCTS);
+  renderAllCats();
+}
+
+/* ---------- Render UI helpers ---------- */
+function renderCategories(){
+  categoriesEl.innerHTML = '';
+  (CATEGORIES||[]).forEach(c=>{
+    const el = document.createElement('button');
+    el.className='cat';
+    el.textContent = c.name;
+    el.onclick = ()=> filterByCategory(c.id);
+    categoriesEl.appendChild(el);
+  });
+}
+function renderAllCats(){
+  allCatsEl.innerHTML = '';
+  CATEGORIES.forEach(c=>{
+    const d = document.createElement('div');
+    d.className='card';
+    d.innerHTML = `<div style="font-weight:700">${c.name}</div>`;
+    d.onclick = ()=> filterByCategory(c.id);
+    allCatsEl.appendChild(d);
+  });
+}
+function renderProducts(list){
+  productList.innerHTML = '';
+  (list||[]).forEach(p=>{
+    const div = document.createElement('div');
+    div.className='prod';
+    div.innerHTML = `
+      <img src="${p.image_url || 'https://via.placeholder.com/300x200?text=Food'}" alt="${escapeHtml(p.name)}"/>
+      <div class="title">${p.name}</div>
+      <div class="muted small">${truncate(p.description||'',60)}</div>
+      <div class="price">₹${p.price_full || p.price || 0}</div>
+    `;
+    div.onclick = ()=> openProduct(p);
+    productList.appendChild(div);
+  });
+}
+
+function filterByCategory(catId){
+  const list = PRODUCTS.filter(p=>p.category_id === catId);
+  renderProducts(list);
+  showView('home');
+}
+
+/* ---------- Product modal & customization ---------- */
+function openProduct(p){
+  selectedProduct = p;
+  serveSize = 'full';
+  qty = 1;
+  selectedExtras = {};
+  mImg.src = p.image_url || 'https://via.placeholder.com/300x200?text=Food';
+  mTitle.textContent = p.name;
+  mDesc.textContent = p.description || '';
+  mBase.textContent = `Base: ₹${p.price_full || p.price || 0}`;
+  // render extras from product_options
+  mExtras.innerHTML = '';
+  const opts = (p.product_options || []);
+  opts.forEach(opt => {
+    const lbl = document.createElement('label');
+    lbl.className='opt';
+    lbl.innerHTML = `<span>${opt.name} (+₹${opt.price})</span><input type="checkbox" data-oid="${opt.id}" />`;
+    const cb = lbl.querySelector('input');
+    cb.addEventListener('change', (ev)=> {
+      const id = Number(cb.dataset.oid);
+      if(cb.checked) selectedExtras[id]=true; else delete selectedExtras[id];
+      updateModalTotal();
+    });
+    mExtras.appendChild(lbl);
+  });
+  // default serve buttons
+  Array.from(document.querySelectorAll('.optBtn')).forEach(b=>{
+    b.style.background='';
+    b.style.color='';
+    if(b.dataset.size==='full'){ b.style.background='var(--primary)'; b.style.color='var(--accent)'; }
+    b.onclick = ()=>{
+      serveSize = b.dataset.size;
+      Array.from(document.querySelectorAll('.optBtn')).forEach(x=>{ x.style.background=''; x.style.color=''; });
+      b.style.background='var(--primary)'; b.style.color='var(--accent)';
+      updateModalTotal();
+    }
+  });
+  qtyVal.textContent = qty;
+  qtyMinus.onclick = ()=>{ if(qty>1) qty--; qtyVal.textContent=qty; updateModalTotal(); };
+  qtyPlus.onclick = ()=>{ qty++; qtyVal.textContent=qty; updateModalTotal(); };
+  updateModalTotal();
+  modalBack.style.display='flex';
+}
+
+function updateModalTotal(){
+  if(!selectedProduct) return;
+  const basePrice = (serveSize==='full' ? (selectedProduct.price_full || selectedProduct.price || 0) : (selectedProduct.price_half || Math.round((selectedProduct.price || 0)/2)));
+  let extrasTotal = 0;
+  const opts = selectedProduct.product_options || [];
+  opts.forEach(o=> { if(selectedExtras[o.id]) extrasTotal += (o.price||0); });
+  const total = (basePrice + extrasTotal) * qty;
+  mTotal.textContent = `₹${total}`;
+}
+
+/* Add to cart */
+addToCartBtn.onclick = ()=>{
+  const cart = loadCart();
+  const basePrice = (serveSize==='full' ? (selectedProduct.price_full || selectedProduct.price || 0) : (selectedProduct.price_half || Math.round((selectedProduct.price || 0)/2)));
+  const extras = (selectedProduct.product_options || []).filter(o=>selectedExtras[o.id]).map(o=>({ id:o.id, name:o.name, price:o.price }));
+  const total = (basePrice + extras.reduce((s,e)=>s+e.price,0))*qty;
+  cart.push({
+    id:Date.now(),
+    product_id: selectedProduct.id,
+    name: selectedProduct.name,
+    img: selectedProduct.image_url,
+    serving: serveSize,
+    qty,
+    basePrice,
+    extras,
+    total
+  });
+  saveCart(cart);
+  modalBack.style.display='none';
+  alert('Added to cart');
+};
+
+/* close modal */
+closeModalBtn.onclick = ()=> modalBack.style.display='none';
+modalBack.onclick = (e)=> { if(e.target===modalBack) modalBack.style.display='none'; };
+
+/* ---------- Cart page ---------- */
+function renderCart(){
+  const cart = loadCart();
+  if(cart.length===0){
+    cartContent.innerHTML = `<div class="card center"><div style="font-weight:700">Cart is empty</div><div class="muted small">Add tasty food to cart</div></div>`;
+    return;
+  }
+  let html = '<div class="cart-list">';
+  cart.forEach(item=>{
+    html += `<div class="cart-item">
+      <img src="${item.img || 'https://via.placeholder.com/300x200?text=Food'}" />
+      <div style="flex:1">
+        <div style="font-weight:700">${item.name}</div>
+        <div class="small muted">Serving: ${item.serving} • Qty: ${item.qty}</div>
+        <div class="small">Extras: ${item.extras.map(x=>x.name).join(', ')||'—'}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-weight:800">₹${item.total}</div>
+        <div style="margin-top:8px">
+          <button onclick="removeFromCart(${item.id})" style="padding:6px;border-radius:8px;border:1px solid rgba(58,51,48,0.06);background:#fff">Delete</button>
+        </div>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  cartContent.innerHTML = html;
+}
+window.removeFromCart = function(itemId){
+  let cart = loadCart();
+  cart = cart.filter(c=>c.id !== itemId);
+  saveCart(cart);
+  renderCart();
+}
+
+/* ---------- Place order flow ---------- */
+placeOrderBtn.onclick = ()=> {
+  const cart = loadCart();
+  if(cart.length===0) return alert('Cart is empty');
+  orderBack.style.display='flex';
+};
+cancelOrderBtn.onclick = ()=> orderBack.style.display='none';
+
+confirmOrderBtn.onclick = async ()=>{
+  const cart = loadCart();
+  if(cart.length===0) return alert('Cart is empty');
+  const name = customerName.value.trim();
+  if(!name) return alert('Enter your name / table number');
+  // Build order payload
+  const totalAmount = cart.reduce((s,i)=>s + (i.total || 0), 0);
+  // Insert order to supabase (orders, order_items, order_item_options)
+  try {
+    const orderRes = await db.from('orders').insert([{
+      customer_name: name,
+      note: noteEl.value || '',
+      total_amount: totalAmount,
+      status: 'placed',
+      created_at: new Date().toISOString()
+    }]).select().single();
+    const orderId = orderRes.data.id;
+    // insert items
+    const itemsToInsert = cart.map(it=>({
+      order_id: orderId,
+      product_id: it.product_id,
+      product_name: it.name,
+      image_url: it.img,
+      serving: it.serving,
+      qty: it.qty,
+      unit_price: it.basePrice,
+      total_price: it.total
+    }));
+    const { data: itemsData, error: itemsErr } = await db.from('order_items').insert(itemsToInsert).select();
+    if(itemsErr) console.error(itemsErr);
+
+    // insert options for each item
+    for(const [idx,it] of cart.entries()){
+      const insertedItem = itemsData[idx];
+      for(const ex of it.extras){
+        await db.from('order_item_options').insert([{
+          order_item_id: insertedItem.id,
+          name: ex.name,
+          price: ex.price
+        }]);
+      }
+    }
+
+    // success
+    // success
+localStorage.setItem('myhotel_user', name); // <-- save user name
+localStorage.removeItem(CART_KEY);
+updateCartCount();
+orderBack.style.display='none';
+alert('Order placed. Kitchen notified.');
+// redirect to home
+showView('home');
+  } catch(err){
+    console.error(err);
+    alert('Failed to place order. Try again.');
+  }
+};
+
+/* ---------- Utility helpers ---------- */
+function truncate(s, n=60){ return s.length>n ? s.slice(0,n-1)+'…' : s; }
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]); }
+
+/* ---------- Search ---------- */
+searchEl.addEventListener('input', (e)=>{
+  const q = e.target.value.trim().toLowerCase();
+  if(!q) return renderProducts(PRODUCTS);
+  renderProducts(PRODUCTS.filter(p=> (p.name||'').toLowerCase().includes(q) || (p.description||'').toLowerCase().includes(q)));
+});
+
+/* ---------- Initial load ---------- */
+updateCartCount();
+loadData();
+
+/* Show cart when clicking floating panel */
+openCartBtn.addEventListener('click', ()=> showView('cart'));
+document.getElementById('panelCount').addEventListener('click', ()=> showView('cart'));
+
+/* Expose debug to window for convenience */
+window._myhotel = { loadData, PRODUCTS, CATEGORIES };
+</script>
+
+</body>
+</html>
